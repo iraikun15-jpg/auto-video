@@ -66,7 +66,9 @@
    "pad": true,
    "bells": false,
    "gong": true,
-   "lufs": -28
+   "lufs": -28,
+   "voiceLufs": -16,
+   "duck": -8
   },
   "scenes": [
    {
@@ -836,7 +838,9 @@
    "pad": true,
    "bells": true,
    "gong": true,
-   "lufs": -28
+   "lufs": -28,
+   "voiceLufs": -16,
+   "duck": -8
   },
   "scenes": [
    {
