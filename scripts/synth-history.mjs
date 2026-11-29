@@ -6,8 +6,8 @@
 // サイン波・ノイズ・カルプラス＝ストロング法の弦＋フィルタだけで作る。
 // 効果音の位置は映像と同じデータ（events）から決めるので、映像とずれない。
 // ナレーションは依頼者側で後付けするので、全体は小さめ（既定 -28 LUFS・ピーク -6 dB 以下）。
-import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const id = process.argv[2];
 const ep = JSON.parse(readFileSync("src/history/generated.json", "utf8")).find((e) => e.id === id);
@@ -369,7 +369,8 @@ const writeWav = (file, gain) => {
   writeFileSync(file, Buffer.concat([h, data]));
 };
 const measure = (file) => {
-  const r = execFileSync("sh", ["-c", `ffmpeg -nostats -i "${file}" -af ebur128=peak=true -f null - 2>&1`], { encoding: "utf8" });
+  // ffmpeg の測定結果は stderr に出る（sh を使わないので Windows でも動く）
+  const r = spawnSync("ffmpeg", ["-nostats", "-i", file, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).stderr;
   const sum = r.slice(r.lastIndexOf("Summary:"));
   return { I: Number(/I:\s+(-?[0-9.]+) LUFS/.exec(sum)[1]), peak: Number(/Peak:\s+(-?[0-9.]+) dBFS/.exec(sum)[1]) };
 };
@@ -403,18 +404,77 @@ const peakOf = () => {
 const dir = `public/history/${id}`;
 mkdirSync(dir, { recursive: true });
 const file = `${dir}/audio.wav`;
-const limit = Math.pow(10, -7.6 / 20); // 測定はトゥルーピーク（サンプルの間の山）なので余裕を持たせる
-let gain = 0.5 / peakOf();
-writeWav(file, gain);
-const m = measure(file);
-gain *= Math.pow(10, (A.lufs - m.I) / 20);
-// 目標の大きさにすると上限を超えるところだけリミッターで抑える
-for (let i = 0; i < N; i++) {
-  L[i] *= gain;
-  R[i] *= gain;
+const voiced = scenes.filter((sc) => sc.voice);
+const scaleAll = (g) => {
+  for (let i = 0; i < N; i++) {
+    L[i] *= g;
+    R[i] *= g;
+  }
+};
+
+if (voiced.length === 0) {
+  // ---- 声なし：BGM と効果音だけ。ナレーションの余白を残して小さめ（既定 -28 LUFS・ピーク -6 dB 以下） ----
+  const limit = Math.pow(10, -7.6 / 20); // 測定はトゥルーピーク（サンプルの間の山）なので余裕を持たせる
+  scaleAll(0.5 / peakOf());
+  writeWav(file, 1);
+  scaleAll(Math.pow(10, (A.lufs - measure(file).I) / 20));
+  limitPeaks(limit); // 目標の大きさにすると上限を超えるところだけ抑える
+} else {
+  // ---- 声入り：BGM・効果音を -28 LUFS にそろえ、声が鳴る間はさらに下げてから声を重ねる ----
+  // 1) BGM・効果音（いまの L/R）を -28 LUFS に
+  scaleAll(0.5 / peakOf());
+  writeWav(file, 1);
+  scaleAll(Math.pow(10, (A.lufs - measure(file).I) / 20));
+  // 2) 声を読み込んで場面ごとに並べる（どの形式でも ffmpeg で 48kHz ステレオに直す）
+  const VL = new Float32Array(N);
+  const VR = new Float32Array(N);
+  for (const sc of voiced) {
+    const raw = execFileSync("ffmpeg", ["-v", "error", "-i", `${dir}/${sc.voice.file}`, "-f", "f32le", "-ac", "2", "-ar", String(SR), "-"], { maxBuffer: 1 << 30 });
+    const v = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
+    const s0 = Math.round(((sc.start + sc.voice.at) / FPS) * SR);
+    for (let i = 0; i < v.length / 2; i++) {
+      const k = s0 + i;
+      if (k >= N) break;
+      VL[k] += v[i * 2];
+      VR[k] += v[i * 2 + 1];
+    }
+  }
+  // 3) 声をまとめて測り、声だけで目標の大きさ（既定 -16 LUFS）に合わせる
+  const tmp = `${dir}/voice_bed.wav`;
+  const keepL = L.slice();
+  const keepR = R.slice();
+  L.set(VL);
+  R.set(VR);
+  writeWav(tmp, 1);
+  const vg = Math.pow(10, (A.voiceLufs - measure(tmp).I) / 20);
+  rmSync(tmp);
+  // 4) 声が鳴っている間は BGM・効果音を下げる（0.1秒で下げ、0.5秒で戻す）
+  const env = new Float32Array(N);
+  {
+    const hold = Math.round(0.25 * SR);
+    let last = -1e9;
+    for (let i = 0; i < N; i++) {
+      if (Math.max(Math.abs(VL[i]), Math.abs(VR[i])) * vg > 0.02) last = i;
+      env[i] = i - last < hold ? 1 : 0;
+    }
+    const att = Math.exp(-1 / (0.1 * SR));
+    const rel = Math.exp(-1 / (0.5 * SR));
+    let e = 0;
+    for (let i = 0; i < N; i++) {
+      const c = env[i] > e ? att : rel;
+      e = env[i] + (e - env[i]) * c;
+      env[i] = e;
+    }
+  }
+  const duck = Math.pow(10, A.duck / 20);
+  for (let i = 0; i < N; i++) {
+    const g = 1 - (1 - duck) * env[i];
+    L[i] = keepL[i] * g + VL[i] * vg;
+    R[i] = keepR[i] * g + VR[i] * vg;
+  }
+  // 5) 一瞬の山だけ抑える（ピーク -1.5 dB 以下を目安）
+  limitPeaks(Math.pow(10, -2.5 / 20));
 }
-limitPeaks(limit);
-gain = 1;
-writeWav(file, gain);
+writeWav(file, 1);
 const m2 = measure(file);
-console.log(`${file} ${DUR.toFixed(2)}秒 / ${m2.I} LUFS / ピーク ${m2.peak} dBFS`);
+console.log(`${file} ${DUR.toFixed(2)}秒 / ${m2.I} LUFS / ピーク ${m2.peak} dBFS${voiced.length ? `（声入り ${voiced.length}場面）` : ""}`);

@@ -47,6 +47,7 @@ Remotion で縦型ショート動画を作るリポジトリ。依頼者はス�
   - `Stage` は `fx`（舞うもの）と `trans`（転換）を別々に指定できる（既存の回は `look` だけで今までどおり）
   - **長尺（横 1920×1080）**: 台本に `画面: 横`。配置は `src/history/scenesWide.tsx`（縦は `scenes.tsx`）。長尺用の型「タイトル・章・語り・まとめ」、タイミング表に YouTube のチャプター一覧。目安 8〜10分・4〜5章、書き出しは 8分で約40分。見本 `history/long-sample.yaml`
   - `Stage` は `size` で画面の大きさを受け取り、舞うもの・転換は `useStageSize()` で大きさを読む
+  - **声（ナレーション）入り**：場面に `声: seg2.wav`（ファイルは `public/history/<id>/voice/`）。`秒` を省くと声の長さで場面が決まる。声の間は BGM を 8 dB 下げ、全体は声の区間で -16 LUFS・ピーク -1.5 dB 前後。PC の Claude Code 向けの手順書は `docs/handoff-history-pc.md`
   - **サムネイルは「AIっぽく見えない」作り**（依頼者の希望）：袋文字（グラデ＋墨フチ＋白フチ＋影・-2度・末尾の？！を大きく）、うすい集中線＋周辺減光、部品に濃い影と発光、文字は1行10文字以内、横長は右下を空ける。部品は `src/history/thumbParts.tsx`（ほかのシリーズのサムネにも使える）
 - 第1本「神武天皇は実在したのか」Short: `src/jimmu/`、書き出しは `npm run render:jimmu`（`out/jimmu/` に結合版・seg1〜9・サムネ・タイミング表）
 - スタイル: 依頼者が「切り絵（Paper Cutout）＋地図の場面は作戦盤（Tactics Board）」を選んだ。和紙の台紙・藍の海（青海波）・朱/墨/金

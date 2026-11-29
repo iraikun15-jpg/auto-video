@@ -11,6 +11,7 @@ export type HScene = {
   type: "hook" | "intro" | "timeline" | "map" | "points" | "compare" | "ifcase" | "verdict" | "choice" | "subscribe" | "title" | "chapter" | "narration" | "summary";
   start: number;
   frames: number;
+  voice?: { file: string; at: number; frames: number; sec: number }; // 声（ナレーション）
   label: string;
   heading?: string;
   person?: HPerson | null; // undefined=主役を型の既定の位置に、null=出さない
@@ -56,9 +57,9 @@ export type HEpisode = {
     night: boolean;
     hero: { kind: PersonKind; color?: string; outline?: string };
   };
-  audio: { instrument: string; scale: number[]; tempo: number; pad: boolean; bells: boolean; gong: boolean; lufs: number };
+  audio: { instrument: string; scale: number[]; tempo: number; pad: boolean; bells: boolean; gong: boolean; lufs: number; voiceLufs: number; duck: number };
   scenes: HScene[];
-  events: { kind: "hook" | "stamp" | "place" | "transition" | "click" | "ting"; frame: number; seg: string }[];
+  events: { kind: "hook" | "stamp" | "place" | "transition" | "click" | "ting" | "voice"; frame: number; seg: string; len?: number }[];
   thumb: { lines: string[]; stamp?: string; parts: HPart[]; person: boolean };
   totalFrames: number;
 };

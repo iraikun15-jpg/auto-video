@@ -3,7 +3,8 @@
 // 場面の中の出現タイミング・判子・効果音の位置はここで決める（これまでの回の events.ts の役目）。
 //
 //   node scripts/build-history.mjs            … 全部の台本を変換
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parse } from "yaml";
 
@@ -11,6 +12,8 @@ const N = JSON.parse(readFileSync("src/history/names.json", "utf8"));
 const FPS = 30;
 const HOLD = 9; // 各場面の末尾 0.3 秒は静止
 const STAMP_LAND = 7; // 判子は押し始めから7フレームで紙に着く
+const VOICE_LEAD = 9; // 声は場面の頭から 0.3 秒後に始める（場面転換の音とかぶらないように）
+const VOICE_TAIL = 15; // 声のあとに 0.5 秒の余白
 const DIR = "history";
 const OUT = "src/history/generated.json";
 
@@ -42,7 +45,7 @@ const allowKeys = (obj, keys, where) => {
   for (const k of Object.keys(obj ?? {})) if (!keys.includes(k)) fail(where, `「${k}」という指定はありません。使えるのは ${keys.join("・")}`);
 };
 
-const COMMON = ["型", "秒", "内容", "見出し", "人物", "判子", "札", "部品"];
+const COMMON = ["型", "秒", "内容", "見出し", "人物", "判子", "札", "部品", "声"];
 const TYPE_KEYS = {
   hook: ["大見出し"],
   intro: ["名前"],
@@ -90,7 +93,7 @@ const buildEpisode = (file) => {
 
   // ---- 音 ----
   const snd = raw.音 ?? {};
-  allowKeys(snd, ["楽器", "音階", "速さ", "持続音", "鈴", "鐘", "大きさ"], W("音"));
+  allowKeys(snd, ["楽器", "音階", "速さ", "持続音", "鈴", "鐘", "大きさ", "声の大きさ", "声の時のBGM"], W("音"));
   const audio = {
     instrument: pick(N.instruments, snd.楽器 ?? "箏", W("音"), "楽器"),
     scale: N.scales[snd.音階 ?? "律"] ?? fail(W("音"), `音階「${snd.音階}」はありません。使えるのは: ${list(N.scales)}`),
@@ -98,7 +101,9 @@ const buildEpisode = (file) => {
     pad: snd.持続音 !== false,
     bells: snd.鈴 === true,
     gong: snd.鐘 !== false,
-    lufs: num(snd.大きさ ?? -28, W("音"), "大きさ"),
+    lufs: num(snd.大きさ ?? -28, W("音"), "大きさ"), // 声なしのときの全体（ナレーションは依頼者側で後付け）
+    voiceLufs: num(snd.声の大きさ ?? -16, W("音"), "声の大きさ"), // 声入りのときの全体（YouTube 向け）
+    duck: num(snd.声の時のBGM ?? -8, W("音"), "声の時のBGM"), // 声が鳴っている間に BGM を下げる量（dB）
   };
 
   // ---- 場面 ----
@@ -114,8 +119,19 @@ const buildEpisode = (file) => {
     const type = pick(N.sceneTypes, s?.型, where, "型");
     if (!type) fail(where, `「型」がありません。使えるのは: ${list(N.sceneTypes)}`);
     allowKeys(s, [...COMMON, ...TYPE_KEYS[type]], where);
-    const frames = f(num(s.秒, where, "秒"));
+    // 声（ナレーション）：public/history/<id>/voice/ に置いたファイル。場面の頭から VOICE_LEAD 後に流す
+    let voice;
+    if (s.声 !== undefined) {
+      const file = `public/history/${id}/voice/${s.声}`;
+      if (!existsSync(file)) fail(where, `声のファイル ${file} がありません`);
+      const dur = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" }).trim());
+      if (!(dur > 0)) fail(where, `声のファイル ${file} の長さが読めません`);
+      voice = { file: `voice/${s.声}`, at: VOICE_LEAD, frames: Math.ceil(dur * FPS), sec: dur };
+    }
+    // 秒を省くと、声の長さ＋前後の余白で決める
+    const frames = s.秒 === undefined && voice ? voice.at + voice.frames + VOICE_TAIL + HOLD : f(num(s.秒, where, "秒"));
     if (frames < 45) fail(where, "「秒」は 1.5 秒以上にしてください");
+    if (voice && voice.at + voice.frames > frames - HOLD) fail(where, `声（${voice.sec.toFixed(1)}秒）が場面（${s.秒}秒）に収まりません。「秒」を ${((voice.at + voice.frames + VOICE_TAIL + HOLD) / FPS).toFixed(1)} 以上にするか、省いて自動にしてください`);
     const last = frames - HOLD - 1; // 動いてよい最後のフレーム
     const at = (sec, w, def) => {
       const fr = sec === undefined ? def : f(num(sec, w, "秒"));
@@ -126,7 +142,8 @@ const buildEpisode = (file) => {
     const spread = (n, from = 12, until = Math.round(last * (frames > 600 ? 0.85 : 0.6))) =>
       Array.from({ length: n }, (_, i) => Math.round(from + (n <= 1 ? 0 : ((until - from) * i) / (n - 1))));
 
-    const sc = { id: sid, type, start, frames, label: String(s.内容 ?? Object.keys(N.sceneTypes).find((k) => N.sceneTypes[k] === type)) };
+    if (voice) events.push({ kind: "voice", frame: start + voice.at, seg: sid, len: voice.frames });
+    const sc = { id: sid, type, start, frames, voice, label: String(s.内容 ?? Object.keys(N.sceneTypes).find((k) => N.sceneTypes[k] === type)) };
     if (s.見出し !== undefined) sc.heading = String(s.見出し);
 
     // 人物（既定は主役。なし で出さない）
