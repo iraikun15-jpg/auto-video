@@ -4,6 +4,17 @@ on:
   push:
     paths-ignore:
       - "**.md"
+      # VS Short は render-vs.yml で書き出す
+      - "src/common/**"
+      - "src/episodes/**"
+      - "src/VsRoot.tsx"
+      - "src/vs-index.ts"
+      - "scripts/render-vs.mjs"
+      - "scripts/vs-timeline.mjs"
+      - "scripts/synth-vs-sfx.mjs"
+      - "scripts/make_vs_bgm.py"
+      - "public/vs/**"
+      - ".github/workflows/render-vs.yml"
   workflow_dispatch:
 
 permissions:
