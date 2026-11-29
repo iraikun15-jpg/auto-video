@@ -1255,5 +1255,85 @@
    "person": true
   },
   "totalFrames": 1740
+ },
+ {
+  "id": "subscribe-card-wide",
+  "title": "チャンネル登録エンドカード（横）",
+  "wide": true,
+  "chapters": [],
+  "fps": 30,
+  "hold": 9,
+  "stampLand": 7,
+  "style": {
+   "particles": "jimmu",
+   "transition": "jimmu",
+   "tagBg": "#211D1A",
+   "tagColor": "#F4ECDA",
+   "night": false,
+   "hero": {
+    "kind": "shotoku"
+   }
+  },
+  "audio": {
+   "instrument": "koto",
+   "scale": [
+    62,
+    64,
+    67,
+    69,
+    71,
+    74,
+    76,
+    79
+   ],
+   "tempo": 62,
+   "pad": true,
+   "bells": false,
+   "gong": true,
+   "lufs": -28,
+   "voiceLufs": -16,
+   "duck": -8
+  },
+  "scenes": [
+   {
+    "id": "seg1",
+    "type": "subscribe",
+    "start": 0,
+    "frames": 150,
+    "label": "登録",
+    "stamps": [
+     {
+      "text": "お願いします",
+      "at": 52,
+      "round": false,
+      "color": "#C2412D"
+     }
+    ],
+    "parts": [],
+    "clickAt": 46
+   }
+  ],
+  "events": [
+   {
+    "kind": "click",
+    "frame": 46,
+    "seg": "seg1"
+   },
+   {
+    "kind": "stamp",
+    "frame": 59,
+    "seg": "seg1"
+   }
+  ],
+  "thumb": {
+   "lines": [
+    "チャンネル登録",
+    "お願いします"
+   ],
+   "stamp": "登録",
+   "parts": [],
+   "person": true
+  },
+  "totalFrames": 150
  }
 ]
