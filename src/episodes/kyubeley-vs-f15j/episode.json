@@ -1,0 +1,39 @@
+{
+  "id": "kyubeley-vs-f15j",
+  "title": "キュベレイ vs F-15J",
+  "fps": 30,
+  "reading": { "moraPerSec": 11.5, "padSec": 0.5, "minSec": 2.2 },
+  "tailSec": 1.2,
+  "red": { "name": "キュベレイ", "sub": "AMX-004" },
+  "blue": { "name": "F-15J", "sub": "航空自衛隊" },
+  "conditions": ["1対1", "高空", "ミノフスキー粒子なし", "パイロット：ハマーン級NT"],
+  "specs": [
+    { "key": "size", "label": "大きさ", "showAt": "s1",
+      "red": { "value": 18.4, "text": "18.4m", "unit": "頭頂高" },
+      "blue": { "value": 19.4, "text": "19.4m", "unit": "全長" } },
+    { "key": "weight", "label": "重量", "showAt": "s2",
+      "red": { "value": 57.2, "text": "57.2t", "unit": "全備" },
+      "blue": { "value": 25, "text": "約25t", "unit": "全備（最大離陸30.8t）" } },
+    { "key": "thrust", "label": "推力", "showAt": "s3", "badgeAt": "s4", "badge": "約2.9倍",
+      "red": { "value": 61600, "text": "61,600kg", "unit": "総推力" },
+      "blue": { "value": 21200, "text": "21,200kg", "unit": "10,600kg×2（AB時）" } },
+    { "key": "output", "label": "出力", "showAt": "s3",
+      "red": { "value": 1820, "text": "1,820kW", "unit": "ジェネレーター" },
+      "blue": { "value": null, "text": "―", "unit": "" } },
+    { "key": "speed", "label": "最高速度", "showAt": "s5",
+      "red": { "value": null, "text": "公式値なし", "unit": "大気圏内" },
+      "blue": { "value": 1, "text": "マッハ約2.5", "unit": "" } }
+  ],
+  "verdict": {
+    "winner": "blue",
+    "headline": "距離を保てば F-15J 有利",
+    "blue": "遠くから撃って離脱",
+    "red": "間合いに入れば逆転"
+  },
+  "choice": {
+    "blue": "距離で勝負を決める\nF-15J派",
+    "red": "ファンネルで囲い込む\nキュベレイ派"
+  },
+  "audio": { "bgm": "vs/vs_bgm_loop.wav", "bgmVolume": 0.55, "stinger": "vs/vs_stinger.wav" },
+  "credit": "BGM・効果音：自作（合成）"
+}

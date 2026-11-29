@@ -51,3 +51,12 @@ Remotion で縦型ショート動画を作るリポジトリ。依頼者はス�
 - 書き出したら ffprobe で解像度・フレーム数・音声トラックの有無を確認する
 - 音ありは `ffmpeg -af ebur128=peak=true` でラウドネスとピークを測る
 - 静止画を何枚か書き出して、見た目を目で確認してから本番レンダリングする
+
+## VS Short（対決もの・2D）
+- 共通部品: `src/common/`（`VsShort` 本体、数値バー・字幕・注記・判定・二択・効果音 `parts.tsx`、データだけで動く場面 `scenes.tsx`、表示時間の計算 `timeline.ts`）
+- 回ごと: `src/episodes/<id>/` に `lines.json`（台詞と場面・注記）、`yomi.json`（読み。表示時間の見積もりに使う）、`episode.json`（数値バー・判定・二択・音量）、回固有の場面 `Scenes.tsx`／機体 `Silhouettes.tsx`／`Thumbnail.tsx`。`src/episodes/index.ts` と `src/VsRoot.tsx` の THUMBS に1行足す
+- 入口は `src/vs-index.ts`（第2話・怪獣とは別）。書き出しは `node scripts/render-vs.mjs <id>` → `out/vs/<id>/`（ffprobe でフレーム数と音声、ebur128 でラウドネスを確認してタイミング表を作る）
+- 依頼者は iPhone から**ナレーションなし**で作っている。台詞は字幕、音は BGM（`public/vs/vs_bgm_loop.wav`・`vs_stinger.wav`、`scripts/make_vs_bgm.py` で自前合成）と効果音（`scripts/synth-vs-sfx.mjs` で自前合成）
+- 機体は公式画像を使わずオリジナルのシルエット。数字で断定できないもの（非公表の射程など）は字幕で濁し、画面注記を入れる。推測した部分には「※推測を含みます」
+- 自動公開: `.github/workflows/render-vs.yml` が `vs-<番号>` の Release を作る（latest にはしない）。直リンクは `https://github.com/iraikun15-jpg/auto-video/releases/download/vs-<番号>/<ファイル名>`
+- 第1回「キュベレイ vs F-15J」（69秒）: `src/episodes/kyubeley-vs-f15j/`、確認リストも同じ場所。ローカル4コアで書き出し約3.5分

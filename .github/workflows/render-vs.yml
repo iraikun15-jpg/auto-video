@@ -1,0 +1,66 @@
+name: Render VS Short
+
+# VS Short（src/common ＋ src/episodes）だけを書き出して Release にする
+on:
+  push:
+    paths:
+      - "src/common/**"
+      - "src/episodes/**"
+      - "src/VsRoot.tsx"
+      - "src/vs-index.ts"
+      - "scripts/render-vs.mjs"
+      - "scripts/vs-timeline.mjs"
+      - "scripts/synth-vs-sfx.mjs"
+      - "public/vs/**"
+      - ".github/workflows/render-vs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write # Release の作成に必要
+
+concurrency:
+  group: render-vs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Japanese fonts and ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk ffmpeg
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Render episodes
+        run: |
+          mkdir -p out/release
+          for dir in src/episodes/*/; do
+            id=$(basename "$dir")
+            node scripts/render-vs.mjs "$id"
+            cp out/vs/$id/* out/release/
+            if [ -f "$dir/確認リスト.md" ]; then cp "$dir/確認リスト.md" "out/release/${id}_確認リスト.md"; fi
+            cat out/vs/$id/${id}_timing.md >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="vs-${{ github.run_number }}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          gh release create "$TAG" out/release/* \
+            --target "$GITHUB_SHA" \
+            --title "VS Short #${{ github.run_number }} (${GITHUB_REF_NAME} @ ${SHORT_SHA})" \
+            --notes "VS Short の自動書き出しです（BGM・効果音入り、ナレーションなし）。<回>.mp4 が本編、_thumbnail.png がサムネイル、_timing.md がタイミング表、_確認リスト.md が数字と出典の確認リストです。" \
+            --latest=false
